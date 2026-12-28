@@ -54,7 +54,9 @@ class City:
     def edge(self, a, b):
         ix = (min(a, b), max(a, b))
         if ix not in self.homes:
-            self.homes[ix] = self.catch(np.asarray(self.nodes[a]), np.asarray(self.nodes[b]))
+            self.homes[ix] = self.catch(
+                np.asarray(self.nodes[a]), np.asarray(self.nodes[b])
+            )
         return self.homes[ix]
 
     def join(self, a, b):
@@ -80,7 +82,9 @@ class City:
                 if eu[a, b] > 20.0:
                     continue
                 share = self.pop[self.edge(a, b)].sum()
-                fares[a, b] = fares[b, a] = eu[a, b] - min(0.33 * eu[a, b], attraction * share)
+                fares[a, b] = fares[b, a] = eu[a, b] - min(
+                    0.33 * eu[a, b], attraction * share
+                )
         tree = minimum_spanning_tree(fares).tocoo()
         for i, j in zip(tree.row, tree.col, strict=True):
             build(int(i), int(j))
@@ -110,7 +114,9 @@ class City:
             x, y = tri[0][mask], tri[1][mask]
             leng = eu[x, y]
             served = self.pop * ~self.access
-            pop = np.array([served[self.edge(a, b)].sum() for a, b in zip(x, y, strict=True)])
+            pop = np.array(
+                [served[self.edge(a, b)].sum() for a, b in zip(x, y, strict=True)]
+            )
             # The two possible directions along a proposed line can be tested
             # with the current travel table; no need to rebuild the whole map.
             a, b = tri
@@ -119,7 +125,9 @@ class City:
                 f = slice(start, start + 90)
                 ux = d[x[f]]
                 uy = d[y[f]]
-                new = leng[f, None] + np.minimum(ux[:, a] + uy[:, b], uy[:, a] + ux[:, b])
+                new = leng[f, None] + np.minimum(
+                    ux[:, a] + uy[:, b], uy[:, a] + ux[:, b]
+                )
                 reduction[f] = (np.maximum(d[tri] - new, 0.0) / costs).mean(axis=1)
             save = np.minimum(critical[x, y], max(0.0, cut - vulnerable * self.km))
             direct_weight = np.clip((mean - direct) / 0.065, 0, 1)
@@ -182,7 +190,9 @@ class City:
         if len(levels) < 2 or n.max() < 2:
             return self.km + 0.35 * need
         spacing = np.median(np.diff(levels))
-        width = np.median(np.diff(np.sort(self.grid[self.grid[:, 1] == levels[n.argmax()], 0])))
+        width = np.median(
+            np.diff(np.sort(self.grid[self.grid[:, 1] == levels[n.argmax()], 0]))
+        )
         if not np.isfinite(width):
             width = 0.72
         return self.km + 0.54 * need * spacing * min(1.0, width)
@@ -216,7 +226,9 @@ class City:
                         if save < 0.1:
                             continue
                         ids = self.edge(b, c)
-                        add = self.pop[ids[(counts[ids] - np.isin(ids, old)) == 0]].sum()
+                        add = self.pop[
+                            ids[(counts[ids] - np.isin(ids, old)) == 0]
+                        ].sum()
                         worth = save + 380 * (add - missing)
                         if worth > 0.15:
                             candidates.append((-worth, idx, a, b, c))
@@ -227,7 +239,8 @@ class City:
                 d = shortest_path(adj, directed=False)
                 if (d[iu] / eu).mean() <= direct:
                     crit = sum(
-                        self.straight[i, j] for i, j in nx.bridges(nx.from_numpy_array(adj))
+                        self.straight[i, j]
+                        for i, j in nx.bridges(nx.from_numpy_array(adj))
                     )
                     if crit <= vulnerable * (self.km - km + adj[b, c]):
                         self.km += adj[b, c] - km
@@ -328,7 +341,9 @@ class City:
         delta = r - l
         h = np.sqrt(
             np.maximum(
-                0.0, 0.997**2 / np.maximum(1e-12, np.einsum("ij,ij->i", delta, delta)) - 0.25
+                0.0,
+                0.997**2 / np.maximum(1e-12, np.einsum("ij,ij->i", delta, delta))
+                - 0.25,
             )
         )
         normal = np.stack((-delta[:, 1], delta[:, 0]), axis=1) * h[:, None]
@@ -344,7 +359,8 @@ class City:
         z = (x + y) * 0.5
         radius = 1.1 if bend else 4.25
         ids = np.asarray(
-            sorted(self.station_tree.query_ball_point(z, base * 0.5 + radius)), dtype=int
+            sorted(self.station_tree.query_ball_point(z, base * 0.5 + radius)),
+            dtype=int,
         )
         q = self.stops[ids]
         t = np.clip((q - x) @ u / (base * base), 0.0, 1.0)
@@ -398,7 +414,12 @@ class City:
         i = int((value / scale).argmax())
         if value[i] < 0.000025:
             return None
-        return (float(value[i] / scale[i]), q[i].tolist(), p[i].tolist(), float(value[i]))
+        return (
+            float(value[i] / scale[i]),
+            q[i].tolist(),
+            p[i].tolist(),
+            float(value[i]),
+        )
 
     def stop(self, z):
         self.nodes.append(z)
@@ -412,21 +433,28 @@ class City:
         self.counts = np.zeros(len(self.pop), dtype=int)
         for a, b in original:
             self.counts[self.edge(a, b)] += 1
-        # Shift alignments where a minor bend would put more homes within reach.
-        bent = []
-        for a, b in original:
-            v = self.proposals(a, b, True)
-            if v and v[0] > 0.001:
-                new = self.stop(v[1])
-                self.counts[self.edge(a, b)] -= 1
-                self.counts[self.edge(a, new)] += 1
-                self.counts[self.edge(new, b)] += 1
-                self.access = self.counts > 0
-                bent.extend([[a, new], [new, b]])
-            else:
-                bent.append([a, b])
-        self.lines = bent
-        self.km = sum(math.dist(self.nodes[a], self.nodes[b]) for a, b in bent)
+        # Refine the original corridor and then long stretches between bends.
+        for turn in range(2):
+            original = self.lines[:]
+            bent = []
+            for a, b in original:
+                v = (
+                    self.proposals(a, b, True)
+                    if not turn or math.dist(self.nodes[a], self.nodes[b]) > 1.45
+                    else None
+                )
+                if v and v[0] > 0.001 + 0.0002 * turn and self.coverage() < target:
+                    new = self.stop(v[1])
+                    self.counts[self.edge(a, b)] -= 1
+                    self.counts[self.edge(a, new)] += 1
+                    self.counts[self.edge(new, b)] += 1
+                    self.access = self.counts > 0
+                    bent.extend([[a, new], [new, b]])
+                else:
+                    bent.append([a, b])
+            self.lines = bent
+            self.km = sum(math.dist(self.nodes[a], self.nodes[b]) for a, b in bent)
+        self.retune(target, price=1450.0)
         # Greedy feeder planning. A previous catchment is an upper bound on
         # incremental coverage, so only reconsider the best parallel offers.
         queue = []
@@ -439,7 +467,7 @@ class City:
         for a, b in self.lines:
             offer(a, b)
         while queue and self.coverage() < target and len(self.lines) < 1250:
-            score, a, b, iteration, q, p = heapq.heappop(queue)
+            _score, a, b, iteration, q, p = heapq.heappop(queue)
             if iteration != len(self.lines):
                 offer(a, b)
                 continue
@@ -460,6 +488,138 @@ class City:
             else:
                 offer(a, b)
 
+    def retune(self, target, price=800.0):
+        """Move non-peak stations while accounting for overlapping walksheds."""
+        from itertools import combinations
+
+        points = np.array(self.nodes, float)
+        graph = nx.Graph()
+        graph.add_edges_from(self.lines)
+        core = graph.copy()
+        fringe = [i for i in core if i >= self.k and core.degree(i) == 1]
+        while fringe:
+            i = fringe.pop()
+            if i not in core:
+                continue
+            near = list(core[i])
+            core.remove_node(i)
+            fringe.extend(j for j in near if j >= self.k and core.degree(j) == 1)
+        counts = np.zeros(len(self.pop), int)
+        for i, j in graph.edges:
+            counts[self.catch(points[i], points[j])] += 1
+        reached = float(self.pop[counts > 0].sum())
+        floor = min(target, reached)
+        directions = np.arange(20) * math.pi / 10.0
+        ring = np.stack([np.cos(directions), np.sin(directions)], axis=1)
+        offsets = np.vstack(
+            [ring * r for r in [0.012, 0.041, 0.105, 0.235, 0.49, 0.78, 1.15]]
+        )
+
+        def measure(x, neighbors, grid, weights):
+            # Count a household once even if several of the new links pass it.
+            seen = np.zeros((len(x), len(grid)), bool)
+            for p in neighbors:
+                d = x - p
+                dx, dy = (grid - p).T
+                u, v = d.T
+                use = np.clip(
+                    (np.outer(u, dx) + np.outer(v, dy))
+                    / np.maximum(u * u + v * v, 1e-15)[:, None],
+                    0.0,
+                    1.0,
+                )
+                seen |= (dx - u[:, None] * use) ** 2 + (
+                    dy - v[:, None] * use
+                ) ** 2 < 0.999**2
+            return seen @ weights
+
+        def locations(i, adj, pass_no):
+            z, y = points[i], points[adj]
+            search = [z[None], y, z + offsets, y.mean(axis=0, keepdims=True)]
+            vicinity = self.station_tree.query_ball_point(z, 1.55)
+            if vicinity:
+                search.append(self.stops[sorted(vicinity)[:240]])
+            # Exact points of tangency for a spur that only needs one more cell.
+            if len(adj) == 1:
+                ids = self.tree.query_ball_point(z, 2.1)
+                d = self.grid[sorted(ids)] - y[0]
+                unit = d / np.maximum(1e-10, np.linalg.norm(d, axis=1))[:, None]
+                search.append(y[0] + d - 0.9989 * unit)
+            for a, b in combinations(y, 2):
+                v = b - a
+                f = np.clip(np.dot(v, z - a) / max(1e-16, v @ v), 0, 1)
+                fractions = np.clip(f + np.linspace(-0.25, 0.25, 15), 0, 1)
+                search.append(a + fractions[:, None] * v)
+            x = np.vstack(search)
+            x = x[np.amax(abs(x), axis=1) <= 30.45]
+            dist = cdist(x, y)
+            delta = dist - cdist(z[None], y)
+            ok = np.ones(len(x), bool)
+            if len(adj) > 1:
+                ok &= np.min(dist, axis=1) > 0.005
+            # Preserve every through path, apart from a small allowance for a bend.
+            allowance = 0.026 if pass_no == 0 else 1e-8
+            for a, b in combinations([r for r, j in enumerate(adj) if j in core], 2):
+                ok &= delta[:, a] + delta[:, b] <= allowance
+            cost = delta.sum(axis=1)
+            ok &= cost <= (0.15 if pass_no == 0 else 0.001)
+            return x[ok], cost[ok]
+
+        def move(i, pass_no):
+            nonlocal reached
+            adj = sorted(graph[i])
+            if not adj or len(adj) > 6:
+                return
+            x, cost = locations(i, adj, pass_no)
+            if len(x) == 0:
+                return
+            z = points[i].copy()
+            steps = np.linalg.norm(points[adj] - z, axis=1)
+            radius = 1.01 + max(max(steps), max(np.linalg.norm(x - z, axis=1)))
+            old = [self.catch(z, points[j]) for j in adj]
+            for ids in old:
+                counts[ids] -= 1
+            near = np.asarray(sorted(self.tree.query_ball_point(z, radius)), int)
+            near = near[counts[near] == 0]
+            # Price the homes which would lose their last nearby line.
+            served = np.unique(np.concatenate(old))
+            given = float(self.pop[served[counts[served] == 0]].sum())
+            gain = np.empty(len(x))
+            size = max(1, 160000 // max(1, len(near)))
+            for k in range(0, len(x), size):
+                s = slice(k, k + size)
+                gain[s] = (
+                    measure(x[s], points[adj], self.grid[near], self.pop[near]) - given
+                )
+            objective = gain * (price if pass_no < 2 else 0) - cost
+            objective[reached + gain < floor - 1e-12] = -np.inf
+            best = int(np.argmax(objective))
+            if objective[best] > 1e-7:
+                points[i] = x[best]
+                reached += gain[best]
+            if len(adj) == 1 and math.dist(points[i], points[adj[0]]) < 1e-9:
+                graph.remove_node(i)
+            else:
+                for j in adj:
+                    counts[self.catch(points[i], points[j])] += 1
+
+        for turn in range(3):
+            order = sorted(
+                (i for i in graph if i >= self.k),
+                key=lambda i: (i not in core if turn < 2 else graph.degree(i), i),
+            )
+            if turn == 1:
+                order.reverse()
+            for i in order:
+                move(i, turn)
+        order = sorted(graph)
+        mapping = {j: i for i, j in enumerate(order)}
+        self.nodes = points[order].tolist()
+        self.lines = [[mapping[i], mapping[j]] for i, j in graph.edges]
+        self.access = counts > 0
+        self.homes = {}
+        self.km = sum(math.dist(self.nodes[a], self.nodes[b]) for a, b in self.lines)
+
     def result(self):
         return {"nodes": self.nodes, "links": self.lines, "peaks": list(range(self.k))}
 
@@ -472,7 +632,9 @@ def design(feed):
     # agglomerations require faster travel and more independent routes as well.
     scale = float(np.clip((pop - 2.65e6) / 1.65e6, 0.0, 1.0))
     density = pop * (city.pop @ city.pop)
-    compact = min(1.0, max(0.0, (np.sum(city.pop[np.hypot(*city.grid.T) < 12]) - 0.54) / 0.2))
+    compact = min(
+        1.0, max(0.0, (np.sum(city.pop[np.hypot(*city.grid.T) < 12]) - 0.54) / 0.2)
+    )
     target = float(
         np.clip(
             0.59
@@ -522,9 +684,14 @@ def design(feed):
     choices = []
     for layout in sorted(pool, key=lambda c: c.forecast(target))[:3]:
         layout.infill(target)
+        layout.retune(target)
         choices.append(layout)
-    return min(choices, key=lambda c: c.km + 2000 * max(0.0, target - c.coverage())).result()
+    return min(
+        choices, key=lambda c: c.km + 2000 * max(0.0, target - c.coverage())
+    ).result()
 
 
 if __name__ == "__main__":
-    Path(sys.argv[2]).write_text(json.dumps(design(json.loads(Path(sys.argv[1]).read_text()))))
+    Path(sys.argv[2]).write_text(
+        json.dumps(design(json.loads(Path(sys.argv[1]).read_text())))
+    )

@@ -1,6 +1,6 @@
 # Crossbeam
 
-A deterministic rail sketcher for [Beat the Slime Mould](https://github.com/LordSecretive/beat-the-slime-mould). Give it population cells and local population peaks. It returns a connected network with a node at each peak. Practice score **54.4**, with all five cities passing.
+A deterministic rail sketcher for [Beat the Slime Mould](https://github.com/LordSecretive/beat-the-slime-mould). Give it population cells and local population peaks. It returns a connected network with a node at each peak. Practice score **53.3**, with all five cities passing.
 
 ## Try it
 
@@ -19,21 +19,22 @@ To draw a single network from the stripped contest input, run `python entry.py c
 1. Estimate how much redundancy, directness and coverage the city needs from the number of residents, the density experienced by a typical resident and the share living centrally.
 2. Grow nine sets of trunk lines. Each starts with a spanning tree. Some give busy corridors a discount, others prioritise distance. Rank new chords by how many trips they shorten, how much vulnerable track gains a bypass and how many additional people they serve.
 3. Test whether the original tree has become redundant. Remove a line or move its junction if the new routes still satisfy the trip and resilience budgets. Let two near-parallel services share a short stem at a three-way junction.
-4. Keep three distinct promising layouts when available. Allow a small bend in an existing track before adding feeder spurs. Look for points within walking distance of two neighbourhoods at once. Recompute each spur's extra catchment just before building it, so that overlapping coverage earns no extra credit.
+4. Keep three distinct promising layouts when available. Bend the existing track in two passes, then try to reach each service target with short feeder spurs. Look for points within walking distance of two neighbourhoods at once. Recompute each spur's extra catchment just before building it, so that overlapping coverage earns no extra credit.
+5. Before and after adding feeders, move junctions and intermediate points without moving the population peaks. Temporarily remove coverage by the affected links and count the households served by their replacements. Trim excess length on a final pass while preserving the coverage floor.
 
 ## Practice results
 
 | City | Track in km | People within 1 km | Mean detour | Cut off | Score |
 |---|---:|---:|---:|---:|---:|
-| Berlin | 336.4 | 67.87% | 1.3393 | 2.74% | 36.5 |
-| Madrid | 389.2 | 74.90% | 1.3208 | 1.84% | 54.8 |
-| Seoul | 531.2 | 75.53% | 1.3695 | 1.65% | 48.3 |
-| Vienna | 323.8 | 70.43% | 1.3712 | 16.15% | 53.2 |
-| Warsaw | 332.7 | 60.98% | 1.3290 | 17.97% | 79.0 |
+| Berlin | 326.0 | 67.43% | 1.3489 | 2.85% | 35.4 |
+| Madrid | 380.3 | 74.68% | 1.3314 | 1.89% | 53.5 |
+| Seoul | 515.0 | 75.50% | 1.3827 | 1.24% | 46.8 |
+| Vienna | 320.8 | 70.22% | 1.3820 | 16.38% | 52.7 |
+| Warsaw | 329.0 | 60.93% | 1.3409 | 18.33% | 78.1 |
 
-The supplied control scored 129.5. The first version that passed all five used 59.5. Pruning superseded trunk lines and revising the service targets took it to 56.4. Junction moves, shared stems and comparing complete layouts saved the rest.
+The supplied control scored 129.5. The first version that passed all five used 59.5. Pruning superseded trunk lines and revising the service targets took it to 56.4. Junction moves, shared stems and comparing complete layouts brought it to 54.4. A second bending pass and moving intermediate points before and after building feeders reduced the score to 53.3. This version uses less track than the earlier entry in all five cities. It also leaves slightly less spare coverage in each, a trade-off that may matter on unseen maps.
 
-I checked repeatability by comparing network files and verified all five graphs were connected. Two generated population grids also connected all 50 peaks apiece. Neither generated case has a reference railway. On the scored run the slowest city took 46 seconds on a Linux desktop limited to two processors. Other machines will vary.
+I checked repeatability by comparing network files and verified all five graphs were connected. Two generated population grids also connected all 50 peaks apiece. Neither generated case has a reference railway. On the scored run the slowest city took 37 seconds on a Linux desktop limited to two processors. Other machines will vary.
 
 ## Limits
 
