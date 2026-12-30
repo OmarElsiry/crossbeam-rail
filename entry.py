@@ -218,21 +218,24 @@ class City:
                     km = adj[a, b]
                     old = self.edge(a, b)
                     missing = self.pop[old[counts[old] == 1]].sum()
-                    for c in np.flatnonzero(adj[a] > 0):
+                    alternatives = (adj[a] > 0) | (
+                        self.straight[a] < min(5.5, km * 0.8)
+                    )
+                    for c in np.flatnonzero(alternatives):
                         c = int(c)
-                        if b == c or adj[b, c]:
+                        if c == a or b == c or adj[b, c]:
                             continue
                         save = km - self.straight[b, c]
-                        if save < 0.1:
+                        if save < -0.20:
                             continue
                         ids = self.edge(b, c)
                         add = self.pop[
                             ids[(counts[ids] - np.isin(ids, old)) == 0]
                         ].sum()
-                        worth = save + 380 * (add - missing)
+                        worth = save + 520 * (add - missing)
                         if worth > 0.15:
                             candidates.append((-worth, idx, a, b, c))
-            for _, idx, a, b, c in sorted(candidates):
+            for _, idx, a, b, c in sorted(candidates)[:60]:
                 km = adj[a, b]
                 adj[a, b] = adj[b, a] = 0.0
                 adj[b, c] = adj[c, b] = self.straight[b, c]
@@ -434,7 +437,7 @@ class City:
         for a, b in original:
             self.counts[self.edge(a, b)] += 1
         # Refine the original corridor and then long stretches between bends.
-        for turn in range(2):
+        for turn in range(3):
             original = self.lines[:]
             bent = []
             for a, b in original:
@@ -443,7 +446,7 @@ class City:
                     if not turn or math.dist(self.nodes[a], self.nodes[b]) > 1.45
                     else None
                 )
-                if v and v[0] > 0.001 + 0.0002 * turn and self.coverage() < target:
+                if v and v[0] > 0.0012 + 0.00025 * turn and self.coverage() < target:
                     new = self.stop(v[1])
                     self.counts[self.edge(a, b)] -= 1
                     self.counts[self.edge(a, new)] += 1
@@ -558,7 +561,7 @@ class City:
             if len(adj) > 1:
                 ok &= np.min(dist, axis=1) > 0.005
             # Preserve every through path, apart from a small allowance for a bend.
-            allowance = 0.026 if pass_no == 0 else 1e-8
+            allowance = 0.014 if pass_no == 0 else 1e-8
             for a, b in combinations([r for r, j in enumerate(adj) if j in core], 2):
                 ok &= delta[:, a] + delta[:, b] <= allowance
             cost = delta.sum(axis=1)
@@ -658,6 +661,11 @@ def design(feed):
         (0.12, 0.5, 0.0),
         (0.29, 2.0, 150.0),
         (0.12, 0.85, 21.0),
+        (0.08, 1.5, 460.0),
+        (0.44, 1.35, 220.0),
+        (0.8, 0.37, 156.0),
+        (0.48, 1.7, 0.0),
+        (0.16, 0.37, 0.0),
     ):
         city.lines = []
         city.access[:] = False
@@ -668,7 +676,7 @@ def design(feed):
         city.trim(direct, vulnerable)
         candidates.append((city.forecast(target), city.lines[:]))
     # Reprice the front runners after sharing junctions. Feeder planning is
-    # the most expensive stage, so avoid duplicate maps and only build three.
+    # the most expensive stage, so avoid duplicate maps and only build four.
     pool = []
     seen = set()
     for _, edges in sorted(candidates):
@@ -682,7 +690,7 @@ def design(feed):
         layout.branch(direct + 0.019, vulnerable + 0.003)
         pool.append(layout)
     choices = []
-    for layout in sorted(pool, key=lambda c: c.forecast(target))[:3]:
+    for layout in sorted(pool, key=lambda c: c.forecast(target))[:4]:
         layout.infill(target)
         layout.retune(target)
         choices.append(layout)
