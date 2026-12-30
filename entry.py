@@ -647,7 +647,7 @@ def design(feed):
             0.57,
             0.755,
         )
-    )
+    ) - 0.010
     direct = 1.445 - 0.102 * scale
     vulnerable = 0.25 - 0.217 * scale
     candidates = []
